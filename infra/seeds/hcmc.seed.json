@@ -1,0 +1,67 @@
+{
+  "city": "Ho Chi Minh City",
+  "incidents": [
+    {
+      "id": "incident-traffic-jam",
+      "kind": "traffic_jam",
+      "severity": "high",
+      "title": {
+        "vi": "Kẹt xe ở Quận 1",
+        "en": "Traffic jam in District 1"
+      },
+      "description": {
+        "vi": "Kẹt xe kéo dài khoảng 9 phút.",
+        "en": "Congestion adds around 9 minutes."
+      },
+      "location": {
+        "latitude": 10.7755,
+        "longitude": 106.7019
+      }
+    },
+    {
+      "id": "incident-flooding",
+      "kind": "flooding",
+      "severity": "medium",
+      "title": {
+        "vi": "Ngập cục bộ ở Bình Thạnh",
+        "en": "Localized flooding in Binh Thanh"
+      },
+      "description": {
+        "vi": "Xe máy nên đổi tuyến.",
+        "en": "Motorcycles should reroute."
+      },
+      "location": {
+        "latitude": 10.8034,
+        "longitude": 106.7137
+      }
+    }
+  ],
+  "pois": [
+    {
+      "id": "poi-gas-1",
+      "type": "gas_station",
+      "name": {
+        "vi": "Cây xăng Nguyễn Thị Minh Khai",
+        "en": "Nguyen Thi Minh Khai Gas Station"
+      },
+      "address": "District 3, Ho Chi Minh City"
+    },
+    {
+      "id": "poi-repair-1",
+      "type": "repair_shop",
+      "name": {
+        "vi": "Tiệm sửa xe Trần Hưng Đạo",
+        "en": "Tran Hung Dao Repair Shop"
+      },
+      "address": "District 5, Ho Chi Minh City"
+    }
+  ],
+  "speedLimits": [
+    {
+      "corridor": "Vo Van Kiet",
+      "speedLimitKph": 50,
+      "source": "provider"
+    }
+  ]
+}
+
