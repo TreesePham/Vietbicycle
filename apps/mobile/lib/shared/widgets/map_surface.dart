@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:maplibre/maplibre.dart';
 
 import '../../core/constants/app_constants.dart';
+import '../../core/localization/app_localizations.dart';
 import '../../features/navigation/domain/navigation_models.dart';
 
 class MapSurface extends StatefulWidget {
@@ -25,7 +28,20 @@ class MapSurface extends StatefulWidget {
 }
 
 class _MapSurfaceState extends State<MapSurface> {
+  static const _styleLoadTimeout = Duration(seconds: 7);
+
   MapController? _controller;
+  Timer? _styleTimeout;
+  int _activeStyleIndex = 0;
+  bool _styleLoaded = false;
+  bool _didFallback = false;
+  String? _styleSignature;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncStyleCandidates(resetToPrimary: true);
+  }
 
   @override
   void didUpdateWidget(covariant MapSurface oldWidget) {
@@ -36,21 +52,38 @@ class _MapSurfaceState extends State<MapSurface> {
         oldWidget.currentLocation?.latitude != widget.currentLocation?.latitude ||
         oldWidget.currentLocation?.longitude != widget.currentLocation?.longitude;
 
-    if (routeChanged || locationChanged) {
+    if (_styleLoaded && (routeChanged || locationChanged)) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _syncCamera(animated: true));
     }
   }
 
   @override
+  void dispose() {
+    _styleTimeout?.cancel();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final styleCandidates = _styleCandidates(context);
+    final activeStyleIndex = _activeStyleIndex >= styleCandidates.length
+        ? 0
+        : _activeStyleIndex;
+    final activeStyle = styleCandidates[activeStyleIndex];
+    final fallbackWasExpected = activeStyle.isFallback && styleCandidates.length == 1;
+    final showStatusBanner =
+        !_styleLoaded || _didFallback || (activeStyle.isFallback && !fallbackWasExpected);
+
     return ClipRRect(
       borderRadius: BorderRadius.circular(28),
       child: Stack(
         children: [
           Positioned.fill(
             child: MapLibreMap(
+              key: ValueKey(activeStyle.id),
               options: MapOptions(
-                initStyle: AppConstants.defaultMapStyleUrl,
+                initStyle: activeStyle.initStyle,
                 initCenter: _initialCenter(),
                 initZoom: widget.routePoints.length >= 2 ? 12.8 : 13.8,
                 maxZoom: 18,
@@ -58,8 +91,10 @@ class _MapSurfaceState extends State<MapSurface> {
               ),
               onMapCreated: (controller) {
                 _controller = controller;
-                _syncCamera(animated: false);
+                _styleLoaded = false;
+                _startStyleTimeout();
               },
+              onStyleLoaded: (_) => _handleStyleLoaded(),
               layers: _buildLayers(),
               children: const [
                 MapCompass(),
@@ -67,15 +102,101 @@ class _MapSurfaceState extends State<MapSurface> {
                 SourceAttribution(),
                 MapControlButtons(
                   showTrackLocation: true,
-                  padding: EdgeInsets.only(right: 14, bottom: 140),
+                  padding: EdgeInsets.only(right: 14, bottom: 220),
                 ),
               ],
             ),
           ),
+          if (showStatusBanner)
+            Positioned(
+              top: 18,
+              left: 18,
+              right: 18,
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: _MapStatusBanner(
+                  providerLabel: activeStyle.providerLabel,
+                  summary: !_styleLoaded
+                      ? l10n.text('mapLoading')
+                      : (activeStyle.isFallback && !fallbackWasExpected) || _didFallback
+                      ? l10n.text('mapFallbackActive')
+                      : l10n.text('mapReady'),
+                ),
+              ),
+            ),
           Positioned.fill(child: widget.child),
         ],
       ),
     );
+  }
+
+  List<MapStyleVariant> _styleCandidates(BuildContext context) {
+    final candidates = AppConstants.resolveMapStyleCandidates(
+      brightness: Theme.of(context).brightness,
+      locale: Localizations.localeOf(context),
+    );
+
+    return candidates;
+  }
+
+  void _syncStyleCandidates({required bool resetToPrimary}) {
+    final candidates = _styleCandidates(context);
+    final signature = candidates.map((candidate) => candidate.id).join('|');
+    if (_styleSignature == signature) {
+      if (_activeStyleIndex >= candidates.length) {
+        _activeStyleIndex = 0;
+      }
+      return;
+    }
+
+    _styleSignature = signature;
+    _styleTimeout?.cancel();
+    _controller = null;
+    _styleLoaded = false;
+    _didFallback = false;
+
+    if (resetToPrimary || _activeStyleIndex >= candidates.length) {
+      _activeStyleIndex = 0;
+    }
+  }
+
+  void _startStyleTimeout() {
+    _styleTimeout?.cancel();
+    _styleTimeout = Timer(_styleLoadTimeout, _handleStyleTimeout);
+  }
+
+  void _handleStyleTimeout() {
+    if (!mounted || _styleLoaded) {
+      return;
+    }
+
+    final candidates = _styleCandidates(context);
+    if (_activeStyleIndex < candidates.length - 1) {
+      setState(() {
+        _activeStyleIndex += 1;
+        _controller = null;
+        _styleLoaded = false;
+        _didFallback = true;
+      });
+      return;
+    }
+
+    setState(() {
+      _didFallback = true;
+    });
+  }
+
+  void _handleStyleLoaded() {
+    _styleTimeout?.cancel();
+    if (!mounted) {
+      return;
+    }
+
+    setState(() {
+      _styleLoaded = true;
+    });
+
+    WidgetsBinding.instance.addPostFrameCallback((_) => _syncCamera(animated: false));
   }
 
   Geographic _initialCenter() {
@@ -229,5 +350,54 @@ class _MapSurfaceState extends State<MapSurface> {
             : Duration.zero,
       );
     }
+  }
+}
+
+class _MapStatusBanner extends StatelessWidget {
+  const _MapStatusBanner({
+    required this.providerLabel,
+    required this.summary,
+  });
+
+  final String providerLabel;
+  final String summary;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      constraints: const BoxConstraints(maxWidth: 320),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: 0.72),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const SizedBox(
+            width: 10,
+            height: 10,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: Color(0xFF7CFC8A),
+                shape: BoxShape.circle,
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Flexible(
+            child: Text(
+              '$providerLabel · $summary',
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w700,
+                  ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }

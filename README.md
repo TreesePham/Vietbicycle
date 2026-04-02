@@ -105,6 +105,8 @@ Notes:
 - Use `10.0.2.2` when running on the Android emulator against a backend running on the same machine.
 - For a physical Android device, replace the value with your computer's LAN IP.
 - You can optionally override the map style with `--dart-define=VIETMOTOR_MAP_STYLE_URL=<style-url>`.
+- To render TomTom base tiles in the Flutter app, add `--dart-define=VIETMOTOR_TOMTOM_MAP_API_KEY=<tomtom-map-key>`.
+- Map rendering now falls back in this order: custom style URL -> TomTom raster tiles -> built-in OpenStreetMap raster style.
 
 ## Important implementation notes
 

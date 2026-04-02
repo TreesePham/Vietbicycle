@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/localization/app_localizations.dart';
 import '../../features/navigation/domain/navigation_models.dart';
 
 class RouteOptionCard extends StatelessWidget {
@@ -16,6 +17,15 @@ class RouteOptionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final accent = selected ? Colors.white : const Color(0xFF1A73E8);
+    final warningCount = option.warnings.length;
+    final routeFootnote = warningCount == 0
+        ? l10n.text('balancedRoute')
+        : option.warnings.any((warning) => warning.rerouteRecommended)
+        ? l10n.text('avoidSlowdowns')
+        : l10n.text('monitorAlerts');
+
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(22),
@@ -34,6 +44,25 @@ class RouteOptionCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: selected
+                    ? Colors.white.withValues(alpha: 0.16)
+                    : const Color(0xFFE8F0FE),
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Text(
+                warningCount == 0
+                    ? l10n.text('cleanRide')
+                    : '$warningCount ${l10n.text('routeWarnings')}',
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                      color: accent,
+                      fontWeight: FontWeight.w800,
+                    ),
+              ),
+            ),
+            const SizedBox(height: 12),
             Text(
               option.label,
               style: Theme.of(context).textTheme.titleMedium?.copyWith(
@@ -45,7 +74,7 @@ class RouteOptionCard extends StatelessWidget {
             Text(
               option.durationText,
               style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                    color: selected ? Colors.white : const Color(0xFF1A73E8),
+                    color: accent,
                     fontWeight: FontWeight.w800,
                   ),
             ),
@@ -56,6 +85,24 @@ class RouteOptionCard extends StatelessWidget {
                 color: selected ? Colors.white70 : const Color(0xFF5F6368),
                 fontWeight: FontWeight.w600,
               ),
+            ),
+            const Spacer(),
+            Row(
+              children: [
+                Icon(
+                  Icons.alt_route_rounded,
+                  size: 18,
+                  color: selected ? Colors.white70 : const Color(0xFF5F6368),
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  routeFootnote,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: selected ? Colors.white70 : const Color(0xFF5F6368),
+                        fontWeight: FontWeight.w700,
+                      ),
+                ),
+              ],
             ),
           ],
         ),
