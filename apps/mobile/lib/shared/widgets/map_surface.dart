@@ -43,23 +43,32 @@ class _MapSurfaceState extends State<MapSurface> {
 
   @override
   Widget build(BuildContext context) {
+    final mapStyle = AppConstants.mapStyleForBrightness(
+      Theme.of(context).brightness,
+    );
+
     return ClipRRect(
       borderRadius: BorderRadius.circular(28),
       child: Stack(
         children: [
           Positioned.fill(
             child: MapLibreMap(
+              key: ValueKey(mapStyle),
               options: MapOptions(
-                initStyle: AppConstants.defaultMapStyleUrl,
+                initStyle: mapStyle,
                 initCenter: _initialCenter(),
                 initZoom: widget.routePoints.length >= 2 ? 12.8 : 13.8,
                 maxZoom: 18,
                 minZoom: 8,
+                androidMode: AndroidPlatformViewMode.hc,
+                androidTextureMode: false,
+                androidForegroundLoadColor: Theme.of(context).scaffoldBackgroundColor,
               ),
               onMapCreated: (controller) {
                 _controller = controller;
                 _syncCamera(animated: false);
               },
+              onStyleLoaded: (_) => _syncCamera(animated: false),
               layers: _buildLayers(),
               children: const [
                 MapCompass(),

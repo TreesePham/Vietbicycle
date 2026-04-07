@@ -16,6 +16,8 @@ coverage/
 *.tmp
 *.swp
 *.tsbuildinfo
+*.apk
+*.png
 .env
 .env.local
 .env.development.local

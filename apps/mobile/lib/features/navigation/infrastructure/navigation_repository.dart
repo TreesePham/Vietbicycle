@@ -119,6 +119,19 @@ class NavigationRepository {
     required bool optimizeStopOrder,
     int alternativeCount = 3,
   }) async {
+    if (!AppConstants.hasApiBaseUrl) {
+      final fallbackStops = optimizeStopOrder
+          ? _fallbackOptimizedStops(stops)
+          : stops;
+      final fallbackRoutes = _mockRouteOptions(stops: fallbackStops);
+      return RoutePreviewResult(
+        routeOptions: fallbackRoutes,
+        selectedRouteId: fallbackRoutes.first.id,
+        optimizedStops: fallbackStops,
+        nextInstruction: _instructionForStops(fallbackStops),
+      );
+    }
+
     try {
       final response = await _client.post(
         Uri.parse('${AppConstants.apiBaseUrl}/routes/preview'),
@@ -150,7 +163,7 @@ class NavigationRepository {
           'optimizeStopOrder': optimizeStopOrder,
           'alternativeCount': alternativeCount.clamp(1, 3),
         }),
-      );
+      ).timeout(const Duration(seconds: 6));
 
       if (response.statusCode < 200 || response.statusCode >= 300) {
         throw StateError('Route preview request failed: ${response.statusCode}');
@@ -192,11 +205,15 @@ class NavigationRepository {
       return _fallbackSearchSuggestions();
     }
 
+    if (!AppConstants.hasApiBaseUrl) {
+      return _fallbackSearchSuggestions(trimmed);
+    }
+
     try {
       final uri = Uri.parse(
         '${AppConstants.apiBaseUrl}/search?query=${Uri.encodeQueryComponent(trimmed)}',
       );
-      final response = await _client.get(uri);
+      final response = await _client.get(uri).timeout(const Duration(seconds: 4));
       if (response.statusCode < 200 || response.statusCode >= 300) {
         throw StateError('Search request failed');
       }
@@ -216,13 +233,17 @@ class NavigationRepository {
   Future<List<IncidentNotice>> loadIncidents({
     NavigationPoint? center,
   }) async {
+    if (!AppConstants.hasApiBaseUrl) {
+      return _mockIncidents();
+    }
+
     try {
       final query = center == null
           ? ''
           : '?latitude=${center.latitude}&longitude=${center.longitude}&radiusMeters=6500';
       final response = await _client.get(
         Uri.parse('${AppConstants.apiBaseUrl}/incidents$query'),
-      );
+      ).timeout(const Duration(seconds: 4));
       if (response.statusCode < 200 || response.statusCode >= 300) {
         throw StateError('Incident request failed');
       }
@@ -240,8 +261,14 @@ class NavigationRepository {
   }
 
   Future<List<SavedPlaceModel>> loadSavedPlaces() async {
+    if (!AppConstants.hasApiBaseUrl) {
+      return _fallbackSavedPlaces();
+    }
+
     try {
-      final response = await _client.get(Uri.parse('${AppConstants.apiBaseUrl}/pois'));
+      final response = await _client
+          .get(Uri.parse('${AppConstants.apiBaseUrl}/pois'))
+          .timeout(const Duration(seconds: 4));
       if (response.statusCode < 200 || response.statusCode >= 300) {
         throw StateError('POI request failed');
       }
@@ -262,10 +289,14 @@ class NavigationRepository {
   }
 
   Future<List<TripHistoryModel>> loadTrips() async {
+    if (!AppConstants.hasApiBaseUrl) {
+      return _fallbackTrips();
+    }
+
     try {
       final response = await _client.get(
         Uri.parse('${AppConstants.apiBaseUrl}/trips/history'),
-      );
+      ).timeout(const Duration(seconds: 4));
       if (response.statusCode < 200 || response.statusCode >= 300) {
         throw StateError('Trip history request failed');
       }
@@ -283,7 +314,7 @@ class NavigationRepository {
   }
 
   Future<int> loadSpeedLimit(NavigationPoint? point) async {
-    if (point == null) {
+    if (point == null || !AppConstants.hasApiBaseUrl) {
       return 50;
     }
 
@@ -292,7 +323,7 @@ class NavigationRepository {
         Uri.parse(
           '${AppConstants.apiBaseUrl}/speed-limits/current?latitude=${point.latitude}&longitude=${point.longitude}',
         ),
-      );
+      ).timeout(const Duration(seconds: 4));
 
       if (response.statusCode < 200 || response.statusCode >= 300) {
         throw StateError('Speed limit request failed');
