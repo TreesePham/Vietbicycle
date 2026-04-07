@@ -6,21 +6,31 @@ class SpeedPanel extends StatelessWidget {
     super.key,
     required this.currentSpeedKph,
     required this.speedLimitKph,
+    this.compact = false,
   });
 
   final double currentSpeedKph;
   final int speedLimitKph;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
     final overSpeed = currentSpeedKph > speedLimitKph;
     final l10n = AppLocalizations.of(context);
+    final edgeInsets = compact
+        ? const EdgeInsets.symmetric(horizontal: 14, vertical: 12)
+        : const EdgeInsets.all(18);
+    final borderRadius = compact ? 20.0 : 24.0;
+    final speedStyle = compact
+        ? Theme.of(context).textTheme.headlineLarge
+        : Theme.of(context).textTheme.displayMedium;
+    final unitBottomPadding = compact ? 4.0 : 10.0;
 
     return Container(
-      padding: const EdgeInsets.all(18),
+      padding: edgeInsets,
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.92),
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(borderRadius),
         border: Border.all(
           color: overSpeed ? const Color(0xFFD93025) : Colors.transparent,
           width: 1.5,
@@ -37,13 +47,13 @@ class SpeedPanel extends StatelessWidget {
                   color: const Color(0xFF5F6368),
                 ),
           ),
-          const SizedBox(height: 10),
+          SizedBox(height: compact ? 6 : 10),
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Text(
                 currentSpeedKph.toStringAsFixed(0),
-                style: Theme.of(context).textTheme.displayMedium?.copyWith(
+                style: speedStyle?.copyWith(
                       fontWeight: FontWeight.w800,
                       color: overSpeed
                           ? const Color(0xFFD93025)
@@ -52,7 +62,7 @@ class SpeedPanel extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               Padding(
-                padding: const EdgeInsets.only(bottom: 10),
+                padding: EdgeInsets.only(bottom: unitBottomPadding),
                 child: Text(
                   'km/h',
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
@@ -62,7 +72,7 @@ class SpeedPanel extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 10),
+          SizedBox(height: compact ? 6 : 10),
           Text(
             '${l10n.text('speedLimit')} $speedLimitKph km/h',
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
